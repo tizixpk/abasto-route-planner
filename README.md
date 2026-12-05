@@ -1,5 +1,7 @@
 # Abasto Route Planner
 
+[![Python CI](https://github.com/tizixpk/abasto-route-planner/actions/workflows/ci.yml/badge.svg)](https://github.com/tizixpk/abasto-route-planner/actions/workflows/ci.yml)
+
 A small open-source Python toolkit for comparing individual and cooperative food transport. It selects the lowest-cost combination of **predefined, eligible routes**, serves every producer exactly once, and checks vehicle capacity. Designed as an educational and early planning tool for small producer networks.
 
 **Status:** initial prototype, v0.2.0. The included example is synthetic; no real-world savings or adoption are claimed.
@@ -18,6 +20,18 @@ python -m unittest discover -s tests -v
 ```
 
 Optional local install: `python -m pip install .` then `abasto-routes examples/abasto.json`.
+
+## Reproducibility and quality checks
+
+The CI workflow tests Python 3.10–3.13, checks the command-line examples, compares the exact optimizer with an independent exhaustive search over 60 seeded synthetic scenarios, verifies the browser demo against the Python model in Chromium, and builds and installs a wheel. See [CI runs](https://github.com/tizixpk/abasto-route-planner/actions/workflows/ci.yml) for actual results; the test suite is on the main branch and may be newer than the release tag.
+
+To run the browser checks locally after installing the package:
+
+```sh
+python -m pip install playwright
+python -m playwright install chromium
+python -m unittest discover -s browser_tests -v
+```
 
 ## Example result
 
@@ -57,6 +71,10 @@ Compare fuel-cost increases, coordination fees and smaller vehicle capacities. E
 ## Roadmap
 
 CSV import, explicit time-window and driver schedule checks, heterogeneous vehicle capacity, and external validation with consenting users. These are planned, not implemented. See CONTRIBUTING.md for ways to help.
+
+## Feedback and validation
+
+We welcome reproducible, anonymized scenarios and feedback from educators, small producers, and developers. Please describe the candidate routes, capacity, expected behavior, and limitations in an issue. Do not include private addresses, credentials, or identifiable operational records. No deployment or adoption is claimed until independent evidence is available.
 
 ## Español
 
