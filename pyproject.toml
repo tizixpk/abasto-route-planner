@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "abasto-route-planner"
+version = "0.2.0"
+description = "Exact small-scale cooperative food transport route selection"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {file = "LICENSE"}
+dependencies = []
+
+[project.scripts]
+abasto-routes = "abasto_routes.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["abasto_routes*"]
