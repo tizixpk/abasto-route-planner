@@ -4,6 +4,10 @@ A small open-source Python toolkit for comparing individual and cooperative food
 
 **Status:** initial prototype, v0.2.0. The included example is synthetic; no real-world savings or adoption are claimed.
 
+## Interactive browser demo
+
+Open `docs/index.html` locally in a browser to explore the four-producer classroom scenario without installing Python. Change capacity, costs, and route eligibility to compare outcomes. The demo is a standalone JavaScript implementation of the fixed example, not a general-purpose routing engine. Inputs remain local.
+
 ## Quick start
 
 Requires Python 3.10+; no runtime dependencies. From the repository root:
