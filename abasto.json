@@ -1,0 +1,15 @@
+{
+  "description": "Synthetic classroom scenario; not real roads or observed prices",
+  "producers": {"A": 500, "B": 500, "C": 500, "D": 500},
+  "capacity_kg": 1200,
+  "cost_per_km": 10,
+  "cost_per_trip": 100,
+  "routes": [
+    {"id": "A", "producers": ["A"], "km": 32, "eligible": true},
+    {"id": "B", "producers": ["B"], "km": 28, "eligible": true},
+    {"id": "C", "producers": ["C"], "km": 38, "eligible": true},
+    {"id": "D", "producers": ["D"], "km": 30, "eligible": true},
+    {"id": "AB", "producers": ["A", "B"], "km": 37, "eligible": true},
+    {"id": "CD", "producers": ["C", "D"], "km": 42, "eligible": true}
+  ]
+}

@@ -1,0 +1,6 @@
+[
+  {"name": "Higher travel costs", "cost_per_km": 15},
+  {"name": "Coordination fee", "route_extra_costs": {"AB": 175, "CD": 175}},
+  {"name": "Smaller vehicles", "capacity_kg": 900},
+  {"name": "Infeasible capacity", "capacity_kg": 100}
+]
