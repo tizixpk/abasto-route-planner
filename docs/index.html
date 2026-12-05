@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Abasto Route Planner — interactive example</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f3;color:#17342b;font:16px/1.55 system-ui,sans-serif}main{max-width:960px;margin:auto;padding:32px 20px}header{margin-bottom:24px}h1{font-size:clamp(2rem,5vw,3rem);line-height:1.1;margin:12px 0}a{color:#165c45}small,.muted{color:#526b60}section{background:white;border:1px solid #d9e4dc;border-radius:12px;padding:20px;margin:18px 0}h2{margin:0 0 12px;font-size:1.25rem}.inputs,.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:14px}label{display:block;font-weight:600}input,select,button{font:inherit}input,select{display:block;width:100%;padding:9px;margin-top:5px;border:1px solid #9fb4a8;border-radius:6px;background:white;color:#17342b}button{border:0;background:#18654a;color:white;padding:10px 18px;border-radius:7px;cursor:pointer;margin-top:16px}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #73ac93;outline-offset:2px}.metric{background:#edf5ef;border-radius:8px;padding:15px}.metric strong{display:block;font-size:1.6rem}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;text-align:left}th,td{padding:10px;border-bottom:1px solid #d9e4dc}#error{color:#a12626;font-weight:600}footer{padding:12px 0}.notice{border-left:4px solid #c58b36;padding-left:12px}button.secondary{background:#e4eee7;color:#17342b;margin-left:8px}
+</style></head><body><main>
+<header><small>OPEN SOURCE / OPERATIONS RESEARCH</small><h1>Abasto Route Planner</h1><p>Explore the economics of cooperative food distribution. Change the assumptions and compare individual trips with an exact selection of predefined routes.</p><a href="https://github.com/tizixpk/abasto-route-planner">Source code and documentation</a></header>
+<section><h2>Scenario assumptions</h2><p class="muted">Four producers, each with 500 kg. Individual routes: 32, 28, 38 and 30 km. Shared routes AB and CD: 37 and 42 km. Distances are illustrative.</p>
+<form id="form"><div class="inputs">
+<label>Capacity (kg)<input id="capacity" type="number" min="1" max="100000" step="1" value="1200" required></label>
+<label>Cost per km (UC)<input id="variable" type="number" min="0" max="100000" step="0.01" value="10" required></label>
+<label>Fixed cost per trip (UC)<input id="fixed" type="number" min="0" max="100000" step="0.01" value="100" required></label>
+<label>Extra cost per shared trip (UC)<input id="extra" type="number" min="0" max="100000" step="0.01" value="0" required></label>
+</div><p><label><input id="allowAB" type="checkbox" checked style="display:inline;width:auto;margin-right:7px">AB route eligible</label><label><input id="allowCD" type="checkbox" checked style="display:inline;width:auto;margin-right:7px">CD route eligible</label></p>
+<button type="submit">Compare scenarios</button><button type="reset" class="secondary">Reset example</button></form></section>
+<section aria-live="polite"><h2>Results</h2><p id="error" role="alert"></p><div id="results"><div class="metrics"><div class="metric"><small>Cost reduction</small><strong id="costSaving">—</strong></div><div class="metric"><small>Distance reduction</small><strong id="kmSaving">—</strong></div><div class="metric"><small>Trips</small><strong id="trips">—</strong></div></div><div class="table-wrap"><table><thead><tr><th>Metric</th><th>Individual</th><th>Coordinated</th></tr></thead><tbody id="comparison"></tbody></table></div><h2 style="margin-top:20px">Selected routes</h2><div class="table-wrap"><table><thead><tr><th>Route</th><th>Load (kg)</th><th>Distance (km)</th><th>Cost (UC)</th></tr></thead><tbody id="routes"></tbody></table></div></div></section>
+<section><h2>Model and limitations</h2><p>The browser demonstration enumerates all subsets of six candidate routes and minimizes cost while serving each producer once and respecting capacity and eligibility. Costs use integer hundredths of a hypothetical currency (UC). Ties favor shorter distance, then route IDs.</p><p class="notice">Synthetic educational data only. No real-world savings, emissions, schedules or food safety outcomes have been validated. This demo implements the small fixed classroom case in JavaScript, not the full Python API. No inputs are sent to a server by this page.</p><p>Español: modificá capacidad, costos y compatibilidad para comparar viajes individuales y coordinados. Los resultados son hipotéticos.</p></section>
+<footer>MIT licensed · <a href="https://github.com/tizixpk/abasto-route-planner/issues">Report feedback or request features</a></footer>
+</main><script>
+const candidates=[{id:'A',mask:1,kg:500,km:32},{id:'B',mask:2,kg:500,km:28},{id:'C',mask:4,kg:500,km:38},{id:'D',mask:8,kg:500,km:30},{id:'AB',mask:3,kg:1000,km:37},{id:'CD',mask:12,kg:1000,km:42}];
+function solve(capacity,variable,fixed,extra,allowAB,allowCD,individual){
+const eligible=candidates.filter(r=>r.kg<=capacity&&(!individual||r.kg===500)&&(r.id!=='AB'||allowAB)&&(r.id!=='CD'||allowCD)).map(r=>({...r,cost:fixed+variable*r.km+(r.kg===1000?extra:0)}));
+let best=null;
+for(let bits=1;bits<(1<<eligible.length);bits++){let mask=0,km=0,cost=0,ok=true,selected=[];
+for(let i=0;i<eligible.length;i++){if(!(bits&(1<<i)))continue;const r=eligible[i];if(mask&r.mask){ok=false;break}mask|=r.mask;km+=r.km;cost+=r.cost;selected.push(r)}
+if(!ok||mask!==15)continue;selected.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);const key=selected.map(r=>r.id).join(',');
+if(!best||cost<best.cost||(cost===best.cost&&(km<best.km||(km===best.km&&key<best.key))))best={cost,km,key,selected};
+}return best}
+const el=id=>document.getElementById(id);
+const money=c=>(c/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const pct=(a,b)=>a===0?'N/A':(100*(a-b)/a).toFixed(2)+'%';
+function rows(id,data){const tbody=el(id);tbody.replaceChildren();for(const row of data){const tr=document.createElement('tr');for(const value of row){const td=document.createElement('td');td.textContent=String(value);tr.append(td)}tbody.append(tr)}}
+function render(){const form=el('form');if(!form.checkValidity()){form.reportValidity();return}const args=[el('capacity').valueAsNumber,...['variable','fixed','extra'].map(id=>Math.round(el(id).valueAsNumber*100)),el('allowAB').checked,el('allowCD').checked];const a=solve(...args,true),b=solve(...args,false);el('error').textContent='';el('results').hidden=!a||!b;if(!a||!b){el('error').textContent='No feasible comparison: each 500 kg producer must be served without exceeding capacity.';return}el('costSaving').textContent=pct(a.cost,b.cost);el('kmSaving').textContent=pct(a.km,b.km);el('trips').textContent=a.selected.length+' → '+b.selected.length;rows('comparison',[['Distance (km)',a.km,b.km],['Total cost (UC)',money(a.cost),money(b.cost)],['Total load (kg)',2000,2000],['Trips',a.selected.length,b.selected.length],['Cost/kg (UC)',(a.cost/200000).toFixed(3),(b.cost/200000).toFixed(3)]]);rows('routes',b.selected.map(r=>[r.id,r.kg,r.km,money(r.cost)]))}
+el('form').addEventListener('submit',e=>{e.preventDefault();render()});el('form').addEventListener('reset',()=>setTimeout(render,0));render();
+</script></body></html>
