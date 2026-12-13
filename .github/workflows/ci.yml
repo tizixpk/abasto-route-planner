@@ -76,6 +76,8 @@ jobs:
 
   package:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.bundle.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -105,3 +107,54 @@ jobs:
           assert result["optimized"]["cost"] == 990
           assert result["optimized"]["km"] == 79
           PY
+
+      - name: Prepare and verify downloadable release files
+        id: bundle
+        if: startsWith(github.head_ref, 'release/') || startsWith(github.event.head_commit.message, 'Release v')
+        run: |
+          python scripts/release_bundle.py
+          cd release-bundle/assets
+          sha256sum -c SHA256SUMS
+          unzip -q examples.zip -d "$RUNNER_TEMP/sample"
+          /tmp/abasto-wheel/bin/abasto-routes "$RUNNER_TEMP/sample/examples/csv" > "$RUNNER_TEMP/zip-result"
+          diff -u "$RUNNER_TEMP/json-result" "$RUNNER_TEMP/zip-result"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.bundle.outputs.tag != ''
+        with:
+          name: release-bundle
+          path: release-bundle/
+          if-no-files-found: error
+
+  github-release:
+    needs: [test, browser, quality, package]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.package.outputs.tag != '' &&
+      startsWith(github.event.head_commit.message, 'Release v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-bundle
+          path: bundle
+      - name: Publish the checked assets at the tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.package.outputs.tag }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$(head -n 1 <<< "$MESSAGE")" == "Release $TAG" ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq '.sha')" == "$GITHUB_SHA" ]]
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/tags" --jq '.[].name')
+          if grep -Fxq "$TAG" <<< "$tags"; then
+            echo "Refusing to reuse an existing tag"
+            exit 1
+          fi
+          (cd bundle/assets && sha256sum -c SHA256SUMS)
+          gh release create "$TAG" bundle/assets/* --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "Abasto Route Planner $TAG" --notes-file bundle/notes.md

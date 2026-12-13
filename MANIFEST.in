@@ -3,3 +3,4 @@ recursive-include docs *.html *.md *.png
 recursive-include examples *.json *.csv
 recursive-include tests *.py
 recursive-include browser_tests *.py
+include scripts/release_bundle.py
