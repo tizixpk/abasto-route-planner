@@ -45,6 +45,10 @@ class InputTests(unittest.TestCase):
         self.assertIn(message, result.stderr)
         self.assertNotIn("Traceback", result.stderr)
 
+    def test_blank_lines_are_ignored(self):
+        self.write("settings.csv", "capacity_kg,cost_per_km,cost_per_trip\n\n1200,10,100\n\n")
+        self.assertEqual(compare(load_scenario(self.folder)), compare(load_scenario(JSON)))
+
     def test_examples_match_in_all_modes(self):
         for options in ([], ["--optimize-only"], ["--sensitivity", "examples/sensitivity.json"]):
             with self.subTest(options=options):
@@ -94,6 +98,7 @@ class InputTests(unittest.TestCase):
             ("producers.csv", "id,kg\nA", "2: expected 2 fields"),
             ("producers.csv", 'id,kg\n"A,1', "2:"),
             ("producers.csv", "id,kg\n" + "".join(f"{i},1\n" for i in range(21)), "22: at most"),
+            ("routes.csv", "id,producers,km,eligble\na,A,1,true", "optional: extra_cost"),
             ("routes.csv", "id,producers,km,eligible\na,A,1,true\na,B,2,true", "3: duplicate"),
             ("routes.csv", "id,producers,km,eligible\na,A|A,1,true", "2: repeated producer"),
             ("routes.csv", "id,producers,km,eligible\na,Z,1,false", "2: unknown producer"),
