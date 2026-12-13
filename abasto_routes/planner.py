@@ -1,10 +1,19 @@
-"""Exact set-partitioning over prevalidated candidate routes (small instances)."""
+"""Exact set partitioning over predefined candidate routes for small instances."""
+
 from dataclasses import dataclass
-from functools import lru_cache
 from decimal import Decimal, InvalidOperation
+from functools import lru_cache
+from math import isfinite
+from operator import attrgetter
+
 
 class PlanError(ValueError):
     """Invalid input or infeasible scenario."""
+
+
+class InfeasiblePlan(PlanError):
+    """The inputs are valid, but there is no assignment for the requested mode."""
+
 
 @dataclass(frozen=True)
 class Route:
@@ -16,66 +25,90 @@ class Route:
     cost: Decimal
 
 
-def number(value, label):
+def _as_float(n: Decimal, label: str) -> float:
+    """Keep the public results finite and avoid silently reporting tiny loads as zero."""
+    value = float(n)
+    if not isfinite(value) or (value == 0 and n != 0):
+        raise PlanError(f"{label} is outside the supported numeric range")
+    return value
+
+
+def number(value, label: str) -> Decimal:
     try:
-        if isinstance(value, bool):
-            raise ValueError
         n = Decimal(str(value))
-        if not n.is_finite() or n < 0:
-            raise ValueError
-        return n
-    except (ValueError, InvalidOperation):
-        raise PlanError(f'{label} must be a finite nonnegative number') from None
+    except InvalidOperation:
+        n = Decimal("NaN")
+    if not n.is_finite() or n < 0:
+        raise PlanError(f"{label} must be a finite nonnegative number")
+    _as_float(n, label)
+    return n if n else Decimal(0)
 
 
 def prepare(data):
     if not isinstance(data, dict):
-        raise PlanError('Input must be an object')
-    producers = data.get('producers')
+        raise PlanError("Input must be an object")
+    producers = data.get("producers")
     if not isinstance(producers, dict) or not 1 <= len(producers) <= 20:
-        raise PlanError('Provide 1–20 producers as an object of ID: kg')
+        raise PlanError("Provide 1–20 producers as an object of ID: kg")
     if any(not isinstance(p, str) or not p.strip() for p in producers):
-        raise PlanError('Producer IDs must be nonempty strings')
-    loads = {p: number(v, f'load {p}') for p, v in producers.items()}
+        raise PlanError("Producer IDs must be nonempty strings")
+    loads = {p: number(v, f"load {p}") for p, v in producers.items()}
     if any(v == 0 for v in loads.values()):
-        raise PlanError('Each producer must have a positive load')
+        raise PlanError("Each producer must have a positive load")
     bits = {p: 1 << i for i, p in enumerate(loads)}
-    cap = number(data.get('capacity_kg'), 'capacity_kg')
-    variable = number(data.get('cost_per_km'), 'cost_per_km')
-    fixed = number(data.get('cost_per_trip'), 'cost_per_trip')
+    cap = number(data.get("capacity_kg"), "capacity_kg")
+    variable = number(data.get("cost_per_km"), "cost_per_km")
+    fixed = number(data.get("cost_per_trip"), "cost_per_trip")
     if cap == 0:
-        raise PlanError('Capacity must be positive')
-    items = data.get('routes')
+        raise PlanError("Capacity must be positive")
+    items = data.get("routes")
     if not isinstance(items, list) or not items:
-        raise PlanError('Provide a nonempty list of candidate routes')
+        raise PlanError("Provide a nonempty list of candidate routes")
     seen, routes, excluded = set(), [], []
     for item in items:
         if not isinstance(item, dict):
-            raise PlanError('Each route must be an object')
-        name, ps = item.get('id'), item.get('producers')
+            raise PlanError("Each route must be an object")
+        name, ps = item.get("id"), item.get("producers")
         if not isinstance(name, str) or not name.strip() or name in seen:
-            raise PlanError('Route IDs must be unique nonempty strings')
+            raise PlanError("Route IDs must be unique nonempty strings")
         seen.add(name)
-        if (not isinstance(ps, list) or not ps or any(not isinstance(p, str) or p not in loads for p in ps) or len(set(ps)) != len(ps)):
-            raise PlanError(f'Invalid producer list on {name}')
-        km = number(item.get('km'), f'km on {name}')
-        extra = number(item.get('extra_cost', 0), f'extra cost on {name}')
-        if not isinstance(item.get('eligible'), bool):
-            raise PlanError(f'Route {name} needs explicit boolean eligible')
-        kg = sum((loads[p] for p in ps), Decimal(0))
-        if not item['eligible'] or kg > cap:
-            excluded.append({'id': name, 'reason': 'not eligible' if not item['eligible'] else 'capacity exceeded'})
+        if (
+            not isinstance(ps, list)
+            or not ps
+            or any(not isinstance(p, str) or p not in loads for p in ps)
+            or len(set(ps)) != len(ps)
+        ):
+            raise PlanError(f"Invalid producer list on {name}")
+        km = number(item.get("km"), f"km on {name}")
+        extra = number(item.get("extra_cost", 0), f"extra cost on {name}")
+        if not isinstance(item.get("eligible"), bool):
+            raise PlanError(f"Route {name} needs explicit boolean eligible")
+        kg = sum(loads[p] for p in ps)
+        if not item["eligible"] or kg > cap:
+            reason = "not eligible" if not item["eligible"] else "capacity exceeded"
+            excluded.append({"id": name, "reason": reason})
             continue
-        routes.append(Route(name, sum(bits[p] for p in ps), tuple(ps), kg, km, fixed + km * variable + extra))
+        mask = sum(bits[p] for p in ps)
+        routes.append(Route(name, mask, tuple(ps), kg, km, fixed + km * variable + extra))
     return loads, routes, excluded
 
 
-def choose(routes, count):
-    by_bit = [[] for _ in range(count)]
+def choose(routes: list[Route], count: int) -> list[Route]:
+    # Identical producer sets have identical feasible completions. Retain the
+    # best alternative *after* applying this scenario's fees and exclusions.
+    rank = attrgetter("cost", "km", "name")
+    preferred = {}
     for route in routes:
+        current = preferred.get(route.mask)
+        if current is None or rank(route) < rank(current):
+            preferred[route.mask] = route
+
+    by_bit = [[] for _ in range(count)]
+    for route in preferred.values():
         for i in range(count):
             if route.mask & (1 << i):
                 by_bit[i].append(route)
+
     @lru_cache(None)
     def best(remaining):
         if not remaining:
@@ -92,32 +125,88 @@ def choose(routes, count):
             if answer is None or candidate < answer:
                 answer = candidate
         return answer
+
     result = best((1 << count) - 1)
     if result is None:
-        raise PlanError('No feasible exact cover: some loads cannot be served together or individually')
+        raise InfeasiblePlan(
+            "No feasible exact cover: candidate routes overlap. "
+            "Add routes that can serve each producer exactly once."
+        )
     ids = set(result[2])
-    return sorted((r for r in routes if r.name in ids), key=lambda r: r.name)
+    return sorted((r for r in preferred.values() if r.name in ids), key=lambda r: r.name)
 
 
-def metrics(routes):
-    km = sum((r.km for r in routes), Decimal(0))
-    kg = sum((r.kg for r in routes), Decimal(0))
-    cost = sum((r.cost for r in routes), Decimal(0))
-    return {'trips': len(routes), 'kg': float(kg), 'km': float(km), 'cost': float(cost),
-            'cost_per_kg': float(cost/kg), 'km_per_tonne': float(km*1000/kg),
-            'routes': [{'id': r.name, 'producers': list(r.producers), 'kg': float(r.kg), 'km': float(r.km), 'cost': float(r.cost)} for r in routes]}
+def metrics(routes: list[Route]) -> dict:
+    km = sum(r.km for r in routes)
+    kg = sum(r.kg for r in routes)
+    cost = sum(r.cost for r in routes)
+    return {
+        "trips": len(routes),
+        "kg": _as_float(kg, "Total load"),
+        "km": _as_float(km, "Total distance"),
+        "cost": _as_float(cost, "Total cost"),
+        "cost_per_kg": _as_float(cost / kg, "Cost per kg"),
+        "km_per_tonne": _as_float(km * 1000 / kg, "Distance per tonne"),
+        "routes": [
+            {
+                "id": r.name,
+                "producers": list(r.producers),
+                "kg": float(r.kg),
+                "km": float(r.km),
+                "cost": _as_float(r.cost, f"Cost on {r.name}"),
+            }
+            for r in routes
+        ],
+    }
+
+
+def _select(loads, routes, individual):
+    missing = loads.keys() - {p for route in routes for p in route.producers}
+    if missing:
+        names = ", ".join(sorted(missing))
+        raise InfeasiblePlan(
+            f"No feasible exact cover: no eligible route within capacity for {names}."
+        )
+    if individual:
+        routes = [r for r in routes if len(r.producers) == 1]
+        missing = loads.keys() - {r.producers[0] for r in routes}
+        if missing:
+            names = ", ".join(sorted(missing))
+            raise InfeasiblePlan(
+                f"No feasible individual baseline: missing single-producer routes for {names}. "
+                "Try --optimize-only for shared routes."
+            )
+    return choose(routes, len(loads))
 
 
 def solve(data, individual=False):
+    """Select the cheapest exact cover, optionally restricted to individual trips."""
     loads, routes, excluded = prepare(data)
-    if individual:
-        routes = [r for r in routes if len(r.producers) == 1]
-    return {**metrics(choose(routes, len(loads))), 'excluded_routes': excluded}
+    selected = _select(loads, routes, individual)
+    return {**metrics(selected), "excluded_routes": excluded}
 
 
 def compare(data):
-    baseline, coordinated = solve(data, individual=True), solve(data)
-    def saving(key):
-        old, new = baseline[key], coordinated[key]
-        return {'absolute': old-new, 'percent': round(100*(old-new)/old, 4) if old else None}
-    return {'individual': baseline, 'optimized': coordinated, 'savings': {k: saving(k) for k in ('km', 'cost', 'trips')}}
+    """Compare both modes on the same validated candidates and exclusion decisions."""
+    loads, routes, excluded = prepare(data)
+    baseline = _select(loads, routes, individual=True)
+    coordinated = _select(loads, routes, individual=False)
+
+    def saving(old, new):
+        # Subtract before conversion to float, even for nearly equal totals.
+        delta = old - new
+        percent = (
+            round(_as_float(Decimal(100) * delta / old, "Savings percentage"), 4) if old else None
+        )
+        absolute = delta if isinstance(delta, int) else _as_float(delta, "Savings")
+        return {"absolute": absolute, "percent": percent}
+
+    return {
+        "individual": {**metrics(baseline), "excluded_routes": excluded},
+        "optimized": {**metrics(coordinated), "excluded_routes": [r.copy() for r in excluded]},
+        "savings": {
+            "km": saving(sum(r.km for r in baseline), sum(r.km for r in coordinated)),
+            "cost": saving(sum(r.cost for r in baseline), sum(r.cost for r in coordinated)),
+            "trips": saving(len(baseline), len(coordinated)),
+        },
+    }
