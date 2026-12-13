@@ -1,17 +1,17 @@
 # Abasto Route Planner
 
 [![Python CI](https://github.com/tizixpk/abasto-route-planner/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/tizixpk/abasto-route-planner/actions/workflows/ci.yml)
-[Guía en español](docs/guia-es.md) · [CSV templates](examples/csv) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
+[Guía en español](https://github.com/tizixpk/abasto-route-planner/blob/main/docs/guia-es.md) · [CSV templates](https://github.com/tizixpk/abasto-route-planner/tree/main/examples/csv) · [Contributing](https://github.com/tizixpk/abasto-route-planner/blob/main/CONTRIBUTING.md) · [MIT license](https://github.com/tizixpk/abasto-route-planner/blob/main/LICENSE)
 
 When is it cheaper for small food producers to share a trip? Abasto compares individual trips with the lowest-cost combination of routes you supply. It keeps loads together, serves each producer once and checks capacity and eligibility. The Python planner supports **1–20 producers** with no runtime dependencies.
 
-**Try it offline.** Download [the project ZIP](https://github.com/tizixpk/abasto-route-planner/archive/refs/heads/main.zip), extract it and open [docs/index.html](docs/index.html) in a browser. Switch between English and Spanish. Change loads, capacity, fees or eligibility, then choose **Download JSON** to reproduce the scenario in Python. The demo uses four producers, fixed distances and two possible shared trips. Inputs stay on your device.
+**Try it offline.** Download [the standalone HTML demo](https://github.com/tizixpk/abasto-route-planner/releases/latest/download/abasto.html) and open it in a browser. You can also open `docs/index.html` from a local checkout. Switch between English and Spanish. Change loads, capacity, fees or eligibility, then choose **Download JSON** to reproduce the scenario in Python. The demo uses four producers, fixed distances and two possible shared trips. Inputs stay on your device.
 
-![The synthetic example selects AB and CD for 990 cost units, compared with 1,680 for four individual trips.](docs/planner.png)
+![The synthetic example selects AB and CD for 990 cost units, compared with 1,680 for four individual trips.](https://raw.githubusercontent.com/tizixpk/abasto-route-planner/main/docs/planner.png)
 
 ## Run a comparison
 
-Use Python 3.10 or newer from the extracted project root. These commands work without installation.
+Extract [the project ZIP](https://github.com/tizixpk/abasto-route-planner/archive/refs/heads/main.zip). Use Python 3.10 or newer from the project root. These commands work without installation.
 
 ```sh
 python -m abasto_routes examples/abasto.json
@@ -19,7 +19,7 @@ python -m abasto_routes examples/csv
 python -m abasto_routes examples/csv --sensitivity examples/sensitivity.json
 ```
 
-To use the installed command, run `python -m pip install .` and then `abasto-routes examples/csv`. For an exported browser scenario, pass the path to the downloaded JSON. The development branch contains changes since [v0.2.0](https://github.com/tizixpk/abasto-route-planner/releases/tag/v0.2.0).
+To use the installed command, run `python -m pip install .` and then `abasto-routes examples/csv`. For an exported browser scenario, pass the path to the downloaded JSON. Find the wheel, example data and SHA-256 checksums in [GitHub Releases](https://github.com/tizixpk/abasto-route-planner/releases).
 
 ### Check the result by hand
 
@@ -36,15 +36,15 @@ Try a shared-trip fee of **330**. AB still wins because it ties on cost and trav
 
 ## Prepare your own inputs
 
-Start with a copy of [the CSV folder](examples/csv). Keep all three files together. Use comma-separated UTF-8 text, a decimal point and no thousands separators. A UTF-8 byte order mark is accepted. Keep the header names, in any order. Blank lines are ignored and spaces around cells are trimmed.
+Start with a copy of [the CSV folder](https://github.com/tizixpk/abasto-route-planner/tree/main/examples/csv). Keep all three files together. Use comma-separated UTF-8 text, a decimal point and no thousands separators. A UTF-8 byte order mark is accepted. Keep the header names, in any order. Blank lines are ignored and spaces around cells are trimmed.
 
 | File | Columns | Rules |
 |---|---|---|
-| [settings.csv](examples/csv/settings.csv) | `capacity_kg`, `cost_per_km`, `cost_per_trip` | One row. Positive capacity and nonnegative costs in a common currency. |
-| [producers.csv](examples/csv/producers.csv) | `id`, `kg` | One row per producer. Unique IDs without a vertical bar and positive loads. |
-| [routes.csv](examples/csv/routes.csv) | `id`, `producers`, `km`, `eligible`, optional `extra_cost` | Unique route IDs. Join producer IDs with `A\|B`. Use total round-trip km and explicit `true` or `false`. A blank or omitted fee means zero. |
+| [settings.csv](https://github.com/tizixpk/abasto-route-planner/blob/main/examples/csv/settings.csv) | `capacity_kg`, `cost_per_km`, `cost_per_trip` | One row. Positive capacity and nonnegative costs in a common currency. |
+| [producers.csv](https://github.com/tizixpk/abasto-route-planner/blob/main/examples/csv/producers.csv) | `id`, `kg` | One row per producer. Unique IDs without a vertical bar and positive loads. |
+| [routes.csv](https://github.com/tizixpk/abasto-route-planner/blob/main/examples/csv/routes.csv) | `id`, `producers`, `km`, `eligible`, optional `extra_cost` | Unique route IDs. Join producer IDs with `A\|B`. Use total round-trip km and explicit `true` or `false`. A blank or omitted fee means zero. |
 
-Alternatively, follow [the JSON example](examples/abasto.json). Map producer IDs to loads, use an array of IDs on each route and JSON booleans for eligibility. Duplicate object keys are rejected, including in sensitivity overrides.
+Alternatively, follow [the JSON example](https://github.com/tizixpk/abasto-route-planner/blob/main/examples/abasto.json). Map producer IDs to loads, use an array of IDs on each route and JSON booleans for eligibility. Duplicate object keys are rejected, including in sensitivity overrides.
 
 ```python
 from abasto_routes import compare, load_scenario, solve
@@ -59,7 +59,7 @@ print(compare(data)["savings"]["cost"])  # {'absolute': 690.0, 'percent': 41.071
 
 - `compare` reports individual and optimized plans, excluded routes, and absolute and percentage savings. A zero baseline has no percentage, represented by JSON `null`. Negative distance savings mean the cheaper plan travels farther.
 - `solve` or `--optimize-only` works without a single-producer route for every producer. A missing individual baseline can prevent comparison even when a shared plan exists.
-- [Sensitivity scenarios](examples/sensitivity.json) independently replace capacity, either cost rate or specific route fees. The baseline must be feasible. A valid but infeasible alternative returns a reason and the next scenario still runs. Invalid overrides stop the analysis.
+- [Sensitivity scenarios](https://github.com/tizixpk/abasto-route-planner/blob/main/examples/sensitivity.json) independently replace capacity, either cost rate or specific route fees. The baseline must be feasible. A valid but infeasible alternative returns a reason and the next scenario still runs. Invalid overrides stop the analysis.
 - The CLI writes JSON to standard output. On invalid input or an infeasible required plan, it writes an error to standard error and exits with code 2. In Python, catch `InfeasiblePlan` before its parent `PlanError` to distinguish infeasibility from a data error.
 
 ## Model and limitations
@@ -70,10 +70,10 @@ The solution is optimal over the supplied candidates. Search can take exponentia
 
 ## Verification and maintenance
 
-Run `python -m unittest discover -s tests -v`. The suite includes an independent exhaustive search over 60 seeded scenarios and all 255 nonempty candidate subsets of an eight-route fixture. Browser tests check parity with Python, both languages, small screens and downloaded scenarios. See [the CI runs](https://github.com/tizixpk/abasto-route-planner/actions) and [full verification steps](CONTRIBUTING.md).
+Run `python -m unittest discover -s tests -v`. The suite includes an independent exhaustive search over 60 seeded scenarios and all 255 nonempty candidate subsets of an eight-route fixture. Browser tests check parity with Python, both languages, small screens and downloaded scenarios. See [the CI runs](https://github.com/tizixpk/abasto-route-planner/actions) and [full verification steps](https://github.com/tizixpk/abasto-route-planner/blob/main/CONTRIBUTING.md).
 
 [@tizixpk](https://github.com/tizixpk) is the primary maintainer.
 
-[Changes](CHANGELOG.md) · [Report a reproducible case](https://github.com/tizixpk/abasto-route-planner/issues/new/choose) · [Security and privacy](SECURITY.md)
+[Changes](https://github.com/tizixpk/abasto-route-planner/blob/main/CHANGELOG.md) · [Report a reproducible case](https://github.com/tizixpk/abasto-route-planner/issues/new/choose) · [Security and privacy](https://github.com/tizixpk/abasto-route-planner/blob/main/SECURITY.md)
 
 Independent classroom checks and anonymized comparisons are welcome. The next modeling questions are time windows, driver schedules and vehicles of different capacities.

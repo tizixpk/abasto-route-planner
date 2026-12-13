@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 — 2026-12-13
 
 - Read settings, producers and routes from a CSV directory in all three CLI modes and through `load_scenario`.
 - Add Spanish and English browser controls, adjustable loads, route explanations and a JSON download. Include a worked Spanish guide.

@@ -4,7 +4,7 @@ Abasto elige la combinación de recorridos de menor costo entre los que vos prop
 
 ## Probá el ejemplo en el navegador
 
-1. [Descargá el proyecto](https://github.com/tizixpk/abasto-route-planner/archive/refs/heads/main.zip), descomprimilo y abrí [index.html](index.html) desde la carpeta `docs`.
+1. [Descargá el HTML](https://github.com/tizixpk/abasto-route-planner/releases/latest/download/abasto.html) y abrilo en tu navegador. Si tenés una copia del proyecto, también podés abrir [index.html](index.html) desde la carpeta `docs`.
 2. Elegí **ES**. Empezá con los cuatro productores de 500 kg y el vehículo de 1.200 kg.
 3. Cambiá un dato por vez. Usá **Restablecer** antes de probar la fila siguiente.
 4. Elegí **Descargar JSON** para conservar los datos de entrada. El navegador los guarda en tu dispositivo.
@@ -24,7 +24,7 @@ El punto de empate explica el cambio de recorridos. Llevar A y B por separado cu
 
 ## Usá datos de una planilla
 
-Copiá [la carpeta de ejemplo](../examples/csv) con el nombre `mi-caso` en la raíz del proyecto. Cada tabla se guarda por separado como CSV en UTF-8. Usá **coma para separar las columnas y punto para los decimales**. Por ejemplo, escribí `330.01`. Si tu planilla usa punto y coma como separador, cambialo al exportar.
+Descomprimí [el proyecto completo](https://github.com/tizixpk/abasto-route-planner/archive/refs/heads/main.zip). Copiá [la carpeta de ejemplo](../examples/csv) con el nombre `mi-caso` en la raíz del proyecto. Cada tabla se guarda por separado como CSV en UTF-8. Usá **coma para separar las columnas y punto para los decimales**. Por ejemplo, escribí `330.01`. Si tu planilla usa punto y coma como separador, cambialo al exportar.
 
 - En [settings.csv](../examples/csv/settings.csv) completá una sola fila con la capacidad en kg, el costo por km y el costo fijo por viaje.
 - En [producers.csv](../examples/csv/producers.csv) cargá de 1 a 20 identificadores únicos y los kilos de cada productor. Usá códigos anónimos sin el símbolo `|`.
