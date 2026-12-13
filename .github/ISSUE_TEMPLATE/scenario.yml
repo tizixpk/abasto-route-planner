@@ -1,0 +1,46 @@
+name: Reproducible scenario / Caso reproducible
+description: Share an independent check or an unexpected result. Compartí una verificación o un resultado inesperado.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English and Spanish are welcome. Use synthetic or authorized anonymized data. Never include names, addresses, credentials or sensitive business records.
+        Podés escribir en español. Usá datos ficticios o autorizados y anónimos. Omití nombres, direcciones, claves y datos comerciales sensibles.
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit / Versión o commit
+      description: Run abasto-routes --version or give the commit of the browser example.
+    validations:
+      required: true
+  - type: dropdown
+    id: context
+    attributes:
+      label: Context / Contexto
+      options:
+        - Synthetic example / Ejemplo ficticio
+        - Classroom exercise / Ejercicio de clase
+        - Anonymized field comparison / Comparación de campo anonimizada
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Inputs and steps / Datos y pasos
+      description: Include the command or browser settings and a small scenario that reproduces the result.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result and method / Resultado esperado y método
+      description: Include an independent calculation when available, such as a hand calculation or spreadsheet.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Observed result / Resultado obtenido
+      description: Which routes, distances, costs or errors did you observe? Mention assumptions that the planner cannot model.
+    validations:
+      required: true
