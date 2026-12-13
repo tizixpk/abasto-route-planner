@@ -1,0 +1,7 @@
+id,producers,km,eligible,extra_cost
+A,A,32,true,0
+B,B,28,true,0
+C,C,38,true,0
+D,D,30,true,0
+AB,A|B,37,true,0
+CD,C|D,42,true,0
