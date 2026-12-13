@@ -1,7 +1,8 @@
 """Small, dependency-free cooperative route selection toolkit."""
-from .planner import solve, compare, PlanError
 
+from .inputs import load_scenario
+from .planner import InfeasiblePlan, PlanError, compare, solve
 from .sensitivity import sensitivity
 
-__all__ = ['solve', 'compare', 'PlanError', 'sensitivity']
-__version__ = '0.2.0'
+__all__ = ["InfeasiblePlan", "PlanError", "compare", "load_scenario", "sensitivity", "solve"]
+__version__ = "0.3.0.dev0"

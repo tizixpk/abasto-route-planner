@@ -1,18 +1,41 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "abasto-route-planner"
-version = "0.2.0"
+version = "0.3.0.dev0"
 description = "Exact small-scale cooperative food transport route selection"
 readme = "README.md"
 requires-python = ">=3.10"
-license = {file = "LICENSE"}
+license = "MIT"
+license-files = ["LICENSE"]
+maintainers = [{name = "tizixpk"}]
 dependencies = []
+
+[project.urls]
+Source = "https://github.com/tizixpk/abasto-route-planner"
+Issues = "https://github.com/tizixpk/abasto-route-planner/issues"
+Changelog = "https://github.com/tizixpk/abasto-route-planner/blob/main/CHANGELOG.md"
+Documentation = "https://github.com/tizixpk/abasto-route-planner#readme"
 
 [project.scripts]
 abasto-routes = "abasto_routes.__main__:main"
 
 [tool.setuptools.packages.find]
 include = ["abasto_routes*"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
+
+[tool.coverage.run]
+source = ["abasto_routes"]
+branch = true
+patch = ["subprocess"]
+
+[tool.coverage.report]
+show_missing = true

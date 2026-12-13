@@ -1,36 +1,357 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Abasto Route Planner — interactive example</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f3f6f3;color:#17342b;font:16px/1.55 system-ui,sans-serif}main{max-width:960px;margin:auto;padding:32px 20px}header{margin-bottom:24px}h1{font-size:clamp(2rem,5vw,3rem);line-height:1.1;margin:12px 0}a{color:#165c45}small,.muted{color:#526b60}section{background:white;border:1px solid #d9e4dc;border-radius:12px;padding:20px;margin:18px 0}h2{margin:0 0 12px;font-size:1.25rem}.inputs,.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:14px}label{display:block;font-weight:600}input,select,button{font:inherit}input,select{display:block;width:100%;padding:9px;margin-top:5px;border:1px solid #9fb4a8;border-radius:6px;background:white;color:#17342b}button{border:0;background:#18654a;color:white;padding:10px 18px;border-radius:7px;cursor:pointer;margin-top:16px}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #73ac93;outline-offset:2px}.metric{background:#edf5ef;border-radius:8px;padding:15px}.metric strong{display:block;font-size:1.6rem}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;text-align:left}th,td{padding:10px;border-bottom:1px solid #d9e4dc}#error{color:#a12626;font-weight:600}footer{padding:12px 0}.notice{border-left:4px solid #c58b36;padding-left:12px}button.secondary{background:#e4eee7;color:#17342b;margin-left:8px}
-</style></head><body><main>
-<header><small>OPEN SOURCE / OPERATIONS RESEARCH</small><h1>Abasto Route Planner</h1><p>Explore the economics of cooperative food distribution. Change the assumptions and compare individual trips with an exact selection of predefined routes.</p><a href="https://github.com/tizixpk/abasto-route-planner">Source code and documentation</a></header>
-<section><h2>Scenario assumptions</h2><p class="muted">Four producers, each with 500 kg. Individual routes: 32, 28, 38 and 30 km. Shared routes AB and CD: 37 and 42 km. Distances are illustrative.</p>
-<form id="form"><div class="inputs">
-<label>Capacity (kg)<input id="capacity" type="number" min="1" max="100000" step="1" value="1200" required></label>
-<label>Cost per km (UC)<input id="variable" type="number" min="0" max="100000" step="0.01" value="10" required></label>
-<label>Fixed cost per trip (UC)<input id="fixed" type="number" min="0" max="100000" step="0.01" value="100" required></label>
-<label>Extra cost per shared trip (UC)<input id="extra" type="number" min="0" max="100000" step="0.01" value="0" required></label>
-</div><p><label><input id="allowAB" type="checkbox" checked style="display:inline;width:auto;margin-right:7px">AB route eligible</label><label><input id="allowCD" type="checkbox" checked style="display:inline;width:auto;margin-right:7px">CD route eligible</label></p>
-<button type="submit">Compare scenarios</button><button type="reset" class="secondary">Reset example</button></form></section>
-<section aria-live="polite"><h2>Results</h2><p id="error" role="alert"></p><div id="results"><div class="metrics"><div class="metric"><small>Cost reduction</small><strong id="costSaving">—</strong></div><div class="metric"><small>Distance reduction</small><strong id="kmSaving">—</strong></div><div class="metric"><small>Trips</small><strong id="trips">—</strong></div></div><div class="table-wrap"><table><thead><tr><th>Metric</th><th>Individual</th><th>Coordinated</th></tr></thead><tbody id="comparison"></tbody></table></div><h2 style="margin-top:20px">Selected routes</h2><div class="table-wrap"><table><thead><tr><th>Route</th><th>Load (kg)</th><th>Distance (km)</th><th>Cost (UC)</th></tr></thead><tbody id="routes"></tbody></table></div></div></section>
-<section><h2>Model and limitations</h2><p>The browser demonstration enumerates all subsets of six candidate routes and minimizes cost while serving each producer once and respecting capacity and eligibility. Costs use integer hundredths of a hypothetical currency (UC). Ties favor shorter distance, then route IDs.</p><p class="notice">Synthetic educational data only. No real-world savings, emissions, schedules or food safety outcomes have been validated. This demo implements the small fixed classroom case in JavaScript, not the full Python API. No inputs are sent to a server by this page.</p><p>Español: modificá capacidad, costos y compatibilidad para comparar viajes individuales y coordinados. Los resultados son hipotéticos.</p></section>
-<footer>MIT licensed · <a href="https://github.com/tizixpk/abasto-route-planner/issues">Report feedback or request features</a></footer>
-</main><script>
-const candidates=[{id:'A',mask:1,kg:500,km:32},{id:'B',mask:2,kg:500,km:28},{id:'C',mask:4,kg:500,km:38},{id:'D',mask:8,kg:500,km:30},{id:'AB',mask:3,kg:1000,km:37},{id:'CD',mask:12,kg:1000,km:42}];
-function solve(capacity,variable,fixed,extra,allowAB,allowCD,individual){
-const eligible=candidates.filter(r=>r.kg<=capacity&&(!individual||r.kg===500)&&(r.id!=='AB'||allowAB)&&(r.id!=='CD'||allowCD)).map(r=>({...r,cost:fixed+variable*r.km+(r.kg===1000?extra:0)}));
-let best=null;
-for(let bits=1;bits<(1<<eligible.length);bits++){let mask=0,km=0,cost=0,ok=true,selected=[];
-for(let i=0;i<eligible.length;i++){if(!(bits&(1<<i)))continue;const r=eligible[i];if(mask&r.mask){ok=false;break}mask|=r.mask;km+=r.km;cost+=r.cost;selected.push(r)}
-if(!ok||mask!==15)continue;selected.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);const key=selected.map(r=>r.id).join(',');
-if(!best||cost<best.cost||(cost===best.cost&&(km<best.km||(km===best.km&&key<best.key))))best={cost,km,key,selected};
-}return best}
-const el=id=>document.getElementById(id);
-const money=c=>(c/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-const pct=(a,b)=>a===0?'N/A':(100*(a-b)/a).toFixed(2)+'%';
-function rows(id,data){const tbody=el(id);tbody.replaceChildren();for(const row of data){const tr=document.createElement('tr');for(const value of row){const td=document.createElement('td');td.textContent=String(value);tr.append(td)}tbody.append(tr)}}
-function render(){const form=el('form');if(!form.checkValidity()){form.reportValidity();return}const args=[el('capacity').valueAsNumber,...['variable','fixed','extra'].map(id=>Math.round(el(id).valueAsNumber*100)),el('allowAB').checked,el('allowCD').checked];const a=solve(...args,true),b=solve(...args,false);el('error').textContent='';el('results').hidden=!a||!b;if(!a||!b){el('error').textContent='No feasible comparison: each 500 kg producer must be served without exceeding capacity.';return}el('costSaving').textContent=pct(a.cost,b.cost);el('kmSaving').textContent=pct(a.km,b.km);el('trips').textContent=a.selected.length+' → '+b.selected.length;rows('comparison',[['Distance (km)',a.km,b.km],['Total cost (UC)',money(a.cost),money(b.cost)],['Total load (kg)',2000,2000],['Trips',a.selected.length,b.selected.length],['Cost/kg (UC)',(a.cost/200000).toFixed(3),(b.cost/200000).toFixed(3)]]);rows('routes',b.selected.map(r=>[r.id,r.kg,r.km,money(r.cost)]))}
-el('form').addEventListener('submit',e=>{e.preventDefault();render()});el('form').addEventListener('reset',()=>setTimeout(render,0));render();
-</script></body></html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Abasto Route Planner</title>
+  <style>
+    * { box-sizing: border-box }
+    :root {
+      --ink: #133932; --muted: #526761; --line: #d8e2db; --accent: #126548;
+      --mint: #cef6ac; --paper: #f4f6f0;
+    }
+    body {
+      margin: 0; background: var(--paper); color: var(--ink);
+      font: 16px/1.5 system-ui, sans-serif; font-variant-numeric: tabular-nums;
+    }
+    header, main, footer { width: min(1090px, 94%); margin: auto }
+    header, footer, .row, .actions { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+    header { padding: 20px 0; border-bottom: 1px solid var(--line) }
+    .brand { display: flex; gap: 10px; align-items: center; font-size: 1.3rem; font-weight: 750; letter-spacing: -.04em }
+    h1, h2, h3, p { margin: 0 }
+    h1 { font-size: clamp(2rem, 5vw, 3.15rem); letter-spacing: -.055em; line-height: 1.12; margin: 26px 0 8px }
+    h2 { font-size: 1.26rem; letter-spacing: -.03em }
+    h3 { font-size: 1.05rem; margin: 20px 0 6px }
+    p, footer { color: var(--muted) }
+    a { color: var(--accent); text-underline-offset: .2em }
+    #language { display: flex; gap: 2px; padding: 3px; background: #e2eae1; border-radius: 10px }
+    #language button { padding: 7px 14px; background: transparent; color: var(--ink); font-size: .875rem }
+    #language [aria-pressed=true] { background: white; box-shadow: 0 1px 4px #0d3a291a }
+    .layout { display: grid; grid-template-columns: 2fr 3fr; align-items: start; gap: 22px; margin: 24px 0 18px }
+    .panel { min-width: 0; background: white; border: 1px solid var(--line); border-radius: 18px; padding: 24px }
+    .fields, .loads, .options, .metrics { display: grid; gap: 14px }
+    .fields, .options { grid-template-columns: repeat(2, minmax(0,1fr)); margin-top: 18px }
+    .fields label { display: flex; flex-direction: column; justify-content: space-between }
+    .loads { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; margin-top: 10px }
+    button, input { font: inherit; color: inherit }
+    label, summary, legend { font-size: .9rem; font-weight: 650 }
+    input[type=number] {
+      background: #f9faf7; font-size: 1rem; color: var(--ink); font-weight: 500;
+      width: 100%; min-width: 0; border-radius: 8px; border: 1px solid #859d90;
+      display: block; margin-top: 6px; padding: 10px 9px;
+    }
+    input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; margin: 0 }
+    .options label { display: flex; gap: 8px; align-items: center; cursor: pointer; min-height: 32px }
+    fieldset { padding: 0; border: 0; min-width: 0; margin: 18px 0 0 }
+    legend { padding: 0 }
+    button {
+      cursor: pointer; border: 0; border-radius: 9px; background: var(--accent);
+      color: white; padding: 12px 16px; font-weight: 650; font-size: .92rem;
+    }
+    button:hover { filter: brightness(.93) }
+    button.secondary { background: #eaf1eb; color: var(--ink) }
+    :focus-visible { outline: 3px solid #116ca8; outline-offset: 3px }
+    .actions { flex-wrap: wrap; margin: 18px 0 14px; gap: 8px }
+    .actions button { flex: 1 1 auto }
+    .note, .explanation, footer, #export { font-size: .875rem }
+    .note { margin-top: 12px }
+    #output { padding: 0; scroll-margin-top: 12px }
+    .metrics {
+      color: white; background: var(--ink); padding: 22px 24px;
+      border-radius: 17px 17px 0 0; grid-template-columns: 1.1fr 1.1fr 1fr; align-items: end;
+    }
+    .metrics strong { display: block; font-size: clamp(1.5rem,3vw,2.1rem); letter-spacing: -.04em; line-height: 1.3 }
+    #costSaving { color: var(--mint) }
+    .metrics span { color: #e0eee5; font-size: .88rem; font-weight: 500 }
+    .content { padding: 22px 24px }
+    #error:not(:empty) { padding: 22px; font-weight: 650; color: #932816 }
+    table { width: 100%; border-collapse: collapse; font-size: .92rem; text-align: right }
+    th, td { padding: 9px 2px; border-bottom: 1px solid var(--line) }
+    th { font-size: .82rem; color: var(--muted); font-weight: 600 }
+    td:first-child, th:first-child { text-align: left }
+    .table-wrap { overflow: auto }
+    .costs { display: grid; gap: 8px; margin: 12px 0 18px }
+    .bar { height: 9px; background: #eff3ed; border-radius: 10px }
+    .bar i { display: block; height: 100%; border-radius: inherit; background: #91a6a0 }
+    #optimizedBar { background: #238257 }
+    .explanation { margin-top: 8px }
+    .explanation b { color: var(--ink) }
+    #export { padding: 9px 13px }
+    details { border-top: 1px solid var(--line); padding: 16px 0 }
+    details p { max-width: 85ch; margin-top: 10px; font-size: .94rem }
+    summary { cursor: pointer }
+    footer { flex-wrap: wrap; border-top: 1px solid var(--line); padding: 18px 0 32px }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr }
+      header, main, footer { max-width: 680px }
+    }
+    @media (max-width: 520px) {
+      .content, .panel, .metrics { padding: 16px }
+      .metrics { gap: 8px; grid-template-columns: 1.15fr 1.15fr 1fr }
+      .metrics strong { font-size: clamp(1.1rem,5vw,1.5rem) }
+      .metrics span, th { font-size: .76rem }
+      th, td { padding: 9px 3px }
+      table { font-size: .84rem }
+      .fields { gap: 12px }
+      .row { flex-wrap: wrap; gap: 6px }
+      .loads input[type=number] { padding: 9px 5px }
+      .loads { grid-template-columns: repeat(2, minmax(0,1fr)) }
+      .actions { flex-direction: column; align-items: stretch }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+      <rect width="36" height="36" rx="10" fill="#133932"/>
+      <path d="M8 10h4q5 0 5 4v8q0 4-5 4H8m9-8h10" fill="none" stroke="#cef6ac" stroke-width="2.5"/>
+      <g fill="#cef6ac"><circle cx="8" cy="10" r="3"/><circle cx="8" cy="26" r="3"/><circle cx="27" cy="18" r="3"/></g>
+    </svg>
+    Abasto
+  </div>
+  <div id="language">
+    <button lang="en" aria-label="EN · English" aria-pressed="true">EN</button>
+    <button lang="es" aria-label="ES · Español" aria-pressed="false">ES</button>
+  </div>
+</header>
+<main>
+  <h1 data-es="Planificador de recorridos">Route planner</h1>
+  <p data-es="Compará viajes individuales y compartidos para cuatro productores. El ejemplo usa datos ficticios y funciona sin conexión.">Compare individual and shared trips for four producers. This example uses synthetic data and runs offline.</p>
+  <div class="layout">
+    <form class="panel" id="form">
+      <h2 data-es="Datos del escenario">Scenario settings</h2>
+      <div class="fields">
+        <label><span data-es="Capacidad (kg)">Capacity (kg)</span>
+          <input id="capacity" type="number" min="1" max="100000" step="1" value="1200" required>
+        </label>
+        <label><span data-es="Costo por km (UC)">Cost per km (UC)</span>
+          <input id="variable" type="number" min="0" max="100000" step="0.01" value="10" required>
+        </label>
+        <label><span data-es="Fijo por viaje (UC)">Fixed per trip (UC)</span>
+          <input id="fixed" type="number" min="0" max="100000" step="0.01" value="100" required>
+        </label>
+        <label><span data-es="Extra por viaje compartido (UC)">Extra per shared trip (UC)</span>
+          <input id="extra" type="number" min="0" max="100000" step="0.01" value="0" required>
+        </label>
+      </div>
+      <fieldset>
+        <legend data-es="Carga por productor (kg)">Load per producer (kg)</legend>
+        <div class="loads">
+          <label>A<input id="loadA" type="number" min="1" max="100000" step="1" value="500" required></label>
+          <label>B<input id="loadB" type="number" min="1" max="100000" step="1" value="500" required></label>
+          <label>C<input id="loadC" type="number" min="1" max="100000" step="1" value="500" required></label>
+          <label>D<input id="loadD" type="number" min="1" max="100000" step="1" value="500" required></label>
+        </div>
+      </fieldset>
+      <div class="options">
+        <label><input id="allowAB" type="checkbox" checked><span data-es="Permitir AB">Allow AB</span></label>
+        <label><input id="allowCD" type="checkbox" checked><span data-es="Permitir CD">Allow CD</span></label>
+      </div>
+      <div class="actions">
+        <button type="submit" data-es="Comparar escenarios">Compare scenarios</button>
+        <button type="reset" class="secondary" data-es="Restablecer">Reset example</button>
+      </div>
+      <p class="note" data-es="Distancias de ida y vuelta. A, B, C y D recorren 32, 28, 38 y 30 km. AB recorre 37 km y CD, 42 km. UC representa una unidad monetaria ficticia.">Round trips for A, B, C and D are 32, 28, 38 and 30 km. AB travels 37 km and CD travels 42 km. UC is a hypothetical currency unit.</p>
+    </form>
+    <section class="panel" id="output" tabindex="-1">
+      <p role="alert" id="error"></p>
+      <div id="results" hidden>
+        <div class="metrics" aria-live="polite" aria-atomic="true">
+          <div><span data-es="Ahorro en costos">Cost reduction</span><strong id="costSaving"></strong></div>
+          <div><span data-es="Reducción de km">Distance saved</span><strong id="kmSaving"></strong></div>
+          <div><span data-es="Viajes">Trips</span><strong id="trips"></strong></div>
+        </div>
+        <div class="content">
+          <div class="row">
+            <h2 data-es="Costo total">Total cost</h2>
+            <button id="export" class="secondary" data-es="Descargar JSON">Download JSON</button>
+          </div>
+          <div class="costs">
+            <div class="row"><span data-es="Individual">Individual</span><strong id="individualCost"></strong></div>
+            <div class="bar" aria-hidden="true"><i id="individualBar"></i></div>
+            <div class="row"><span data-es="Coordinado">Coordinated</span><strong id="optimizedCost"></strong></div>
+            <div class="bar" aria-hidden="true"><i id="optimizedBar"></i></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th data-es="Indicador">Metric</th><th>Individual</th><th data-es="Coordinado">Coordinated</th></tr></thead>
+              <tbody id="comparison"></tbody>
+            </table>
+          </div>
+          <h3 data-es="Recorridos seleccionados">Selected routes</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th data-es="Ruta">Route</th><th data-es="Carga (kg)">Load (kg)</th><th>km</th><th data-es="Costo (UC)">Cost (UC)</th></tr></thead>
+              <tbody id="routes"></tbody>
+            </table>
+          </div>
+          <p class="explanation" id="whyAB"></p>
+          <p class="explanation" id="whyCD"></p>
+        </div>
+      </div>
+      <noscript>Enable JavaScript to run the example. Activá JavaScript para hacer la comparación.</noscript>
+    </section>
+  </div>
+  <details>
+    <summary data-es="Cómo se eligen los recorridos y cómo verificar el resultado">How routes are chosen and how to verify the result</summary>
+    <p data-es="Cada carga viaja completa, una sola vez. El costo de un viaje suma el cargo fijo, la distancia multiplicada por el costo por km y el extra si es compartido. Si los costos coinciden, se elige el recorrido más corto.">Each producer’s entire load travels once. A trip costs the fixed charge plus distance times cost per km, plus the extra charge if shared. Equal costs favor a shorter distance.</p>
+    <p data-es="AB y CD no comparten productores. Por eso podemos evaluar cada par por separado. La aplicación calcula en centésimos de UC. Para verificar el resultado con el optimizador de Python, descargá el JSON y ejecutá el siguiente comando desde el repositorio.">AB and CD have no producers in common, so each pair can be evaluated independently. The demo calculates in hundredths of UC. Download the JSON and run the following command from the repository to check it with the Python optimizer.</p>
+    <p><code>python -m abasto_routes abasto.json</code></p>
+    <p data-es="Los datos quedan en el dispositivo. Este ejemplo no verifica caminos, horarios ni condiciones sanitarias. Las distancias y los ahorros son hipotéticos.">Inputs stay on this device. This example does not validate roads, schedules or food handling. Distances and savings are hypothetical.</p>
+  </details>
+</main>
+<footer>
+  <span>Abasto Route Planner · MIT</span>
+  <a href="https://github.com/tizixpk/abasto-route-planner" data-es="Código y documentación en GitHub">Source and documentation on GitHub</a>
+</footer>
+<script>
+  "use strict";
+  const el = id => document.getElementById(id);
+  const distances = { A: 32, B: 28, C: 38, D: 30, AB: 37, CD: 42 };
+  const translate = (en, es) => document.documentElement.lang === "es" ? es : en;
+  const money = cents => (cents / 100).toLocaleString(translate("en-US", "es-AR"), {
+    minimumFractionDigits: 2, maximumFractionDigits: 2
+  });
+  const percent = (a, b) => a === 0 ? translate("N/A", "N/D") :
+    (100 * (a - b) / a).toFixed(2).replace(".", translate(".", ",")) + "%";
+
+  function readScenario() {
+    const value = id => el(id).valueAsNumber;
+    return {
+      producers: Object.fromEntries([..."ABCD"].map(p => [p, value("load" + p)])),
+      capacity_kg: value("capacity"),
+      cost_per_km: value("variable"),
+      cost_per_trip: value("fixed"),
+      routes: Object.entries(distances).map(([id, km]) => ({
+        id, producers: [...id], km,
+        eligible: id.length === 1 || el("allow" + id).checked,
+        extra_cost: id.length === 1 ? 0 : value("extra")
+      }))
+    };
+  }
+
+  function evaluatePairs(data) {
+    const cents = value => Math.round(value * 100);
+    const routes = data.routes.map(r => ({
+      ...r,
+      kg: r.producers.reduce((sum, p) => sum + data.producers[p], 0),
+      cost: cents(data.cost_per_trip) + r.km * cents(data.cost_per_km) + cents(r.extra_cost)
+    }));
+    const individual = routes.filter(r => r.producers.length === 1);
+    // For these two disjoint pairs, a shared route always has fewer km.
+    // If costs tie, the distance tie-break therefore favors sharing.
+    const selected = [];
+    const reasons = {};
+    for (const pair of routes.filter(r => r.producers.length === 2)) {
+      const singles = individual.filter(r => pair.producers.includes(r.id));
+      const saving = singles[0].cost + singles[1].cost - pair.cost;
+      if (!pair.eligible) {
+        reasons[pair.id] = translate("Sharing is disabled.", "Recorrido deshabilitado.");
+      } else if (pair.kg > data.capacity_kg) {
+        reasons[pair.id] = translate("Load exceeds capacity by ", "La carga supera la capacidad en ")
+          + (pair.kg - data.capacity_kg) + " kg.";
+      } else if (saving < 0) {
+        reasons[pair.id] = translate("Separate trips save ", "Por separado se ahorran ") + money(-saving) + " UC.";
+      } else {
+        reasons[pair.id] = saving === 0
+          ? translate("Same cost, shorter distance.", "Mismo costo, menor distancia.")
+          : translate("Sharing saves ", "Se ahorran ") + money(saving) + " UC.";
+        selected.push(pair);
+        continue;
+      }
+      selected.push(...singles);
+    }
+    return { individual, selected, reasons };
+  }
+
+  function rows(id, values) {
+    const body = el(id);
+    body.replaceChildren();
+    for (const row of values) {
+      const tr = body.insertRow();
+      for (const cell of row) tr.insertCell().textContent = cell;
+    }
+  }
+
+  function render() {
+    const valid = el("form").checkValidity();
+    if (!valid) {
+      el("results").hidden = true;
+      el("error").textContent = translate(
+        "Check the inputs. Use positive whole kilograms and nonnegative costs with up to two decimal places. Maximum per field is 100,000.",
+        "Revisá los datos. Usá kilos enteros positivos y costos no negativos con hasta dos decimales. El máximo por campo es 100.000."
+      );
+      return;
+    }
+    const data = readScenario();
+    const required = Math.max(...Object.values(data.producers));
+    if (data.capacity_kg < required) {
+      el("results").hidden = true;
+      el("error").textContent = translate(
+        "No feasible comparison. The largest load requires at least ",
+        "No hay una comparación posible. La carga más grande requiere al menos "
+      ) + required + " kg.";
+      return;
+    }
+    const { individual, selected, reasons } = evaluatePairs(data);
+    const sum = (routes, key) => routes.reduce((total, r) => total + r[key], 0);
+    const cost = sum(individual, "cost"), best = sum(selected, "cost");
+    const km = sum(individual, "km"), distance = sum(selected, "km");
+    const kg = sum(individual, "kg");
+    const perKg = value => (value / 100 / kg).toFixed(3).replace(".", translate(".", ","));
+    el("error").textContent = "";
+    el("costSaving").textContent = percent(cost, best);
+    el("kmSaving").textContent = percent(km, distance);
+    el("trips").textContent = individual.length + " → " + selected.length;
+    el("individualCost").textContent = money(cost) + " UC";
+    el("optimizedCost").textContent = money(best) + " UC";
+    el("individualBar").style.width = cost ? "100%" : "0%";
+    el("optimizedBar").style.width = cost ? (100 * best / cost) + "%" : "0%";
+    rows("comparison", [
+      [translate("Distance (km)", "Distancia (km)"), km, distance],
+      [translate("Total load (kg)", "Carga total (kg)"), kg, kg],
+      [translate("Cost/kg (UC)", "Costo/kg (UC)"), perKg(cost), perKg(best)]
+    ]);
+    rows("routes", selected.map(r => [r.id, r.kg, r.km, money(r.cost)]));
+    for (const [id, reason] of Object.entries(reasons)) {
+      const label = document.createElement("b");
+      label.textContent = id + " · ";
+      el("why" + id).replaceChildren(label, reason);
+    }
+    el("results").hidden = false;
+  }
+
+  for (const button of el("language").querySelectorAll("button")) {
+    button.addEventListener("click", () => {
+      document.documentElement.lang = button.lang;
+      for (const control of el("language").children) {
+        control.setAttribute("aria-pressed", String(control === button));
+      }
+      for (const node of document.querySelectorAll("[data-es]")) {
+        node.dataset.en ??= node.textContent;
+        node.textContent = translate(node.dataset.en, node.dataset.es);
+      }
+      render();
+    });
+  }
+  el("form").addEventListener("input", render);
+  el("form").addEventListener("submit", event => {
+    event.preventDefault();
+    render();
+    el("output").focus({ preventScroll: true });
+    el("output").scrollIntoView({ block: "nearest" });
+  });
+  el("form").addEventListener("reset", () => setTimeout(render, 0));
+  el("export").addEventListener("click", () => {
+    const file = new Blob([JSON.stringify(readScenario(), null, 2) + "\n"], { type: "application/json" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(file);
+    link.download = "abasto.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  });
+  render();
+</script>
+</body>
+</html>

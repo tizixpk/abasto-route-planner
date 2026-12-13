@@ -1,12 +1,46 @@
-# Contributing
+# Contributing to Abasto
 
-Real improvements are welcome: reproduce a bug, propose a useful feature, improve docs, or add a test. For larger changes, open an issue first describing the use case and tradeoffs.
+The primary maintainer is [@tizixpk](https://github.com/tizixpk). Contributions and independent checks are welcome in English or Spanish. For a change to the model or input format, please open an issue first describing the use case and tradeoffs.
 
-1. Fork the repository and create a branch.
-2. Add or update focused tests.
-3. Run `python -m unittest discover -s tests -v`.
-4. Open a pull request explaining the change, evidence and limitations.
+## Reproduce a result
 
-Use synthetic or properly authorized, anonymized sample data. Keep dependencies minimal. Contributions are made under the repository's MIT license. Communicate respectfully and do not publish personal data.
+You can help without writing code. Open [the demo](docs/index.html) locally, follow [the worked example](README.md#check-the-result-by-hand) or [la guía en español](docs/guia-es.md), then [report what you observed](https://github.com/tizixpk/abasto-route-planner/issues/new?template=scenario.yml). Include your version, the smallest reproducible inputs, the result you expected and the method you used to check it. Reports that confirm a result are useful when the comparison is independent.
 
-Suggested first issues: CSV schema/import with validation, additional infeasibility tests, or a Spanish input-format tutorial. Open these only as genuine work items.
+Use synthetic or authorized anonymized data. Omit private locations, personal details, credentials and commercial records. Label modeled results separately from measured outcomes. See [SECURITY.md](SECURITY.md) for private reports.
+
+## Submit a change
+
+1. Create a branch on your fork. Keep the change focused and the runtime dependency-free.
+2. Add a test for the behavior. For a bug, check that it fails on the original revision. Preserve the cost, distance and route ID tie-breaks.
+3. Update the relevant example, guide or changelog and run the checks below.
+4. Open a pull request explaining the problem, the solution, evidence and remaining limitations. Link the related issue.
+
+Contributions use the [MIT license](LICENSE). Keep discussions respectful.
+
+## Run the checks
+
+From the project root, the Python suite needs only Python 3.10 or newer.
+
+```sh
+python -m unittest discover -s tests -v
+python -m abasto_routes examples/csv
+python -m abasto_routes examples/abasto.json --sensitivity examples/sensitivity.json
+```
+
+For the complete checks, use a fresh virtual environment with Python 3.12. Install the development tools there.
+
+```sh
+python -m pip install 'ruff==0.17.7' 'coverage>=7.10.6,<8' playwright build twine
+ruff check .
+ruff format --check .
+python -m coverage erase
+python -m coverage run -m unittest discover -s tests
+python -m coverage combine
+python -m coverage report --fail-under=95
+python -m playwright install chromium
+python -m unittest discover -s browser_tests -v
+python -m build
+python -m twine check --strict dist/*
+```
+
+Coverage includes CLI subprocesses. The [CI workflow](.github/workflows/ci.yml) also installs the wheel into a separate environment and compares JSON and CSV output from outside the checkout. When changing the browser example, keep the downloaded JSON reproducible in Python and check both languages at a narrow viewport.

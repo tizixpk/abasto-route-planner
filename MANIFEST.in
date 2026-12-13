@@ -1,0 +1,5 @@
+include CHANGELOG.md CONTRIBUTING.md SECURITY.md
+recursive-include docs *.html *.md *.png
+recursive-include examples *.json *.csv
+recursive-include tests *.py
+recursive-include browser_tests *.py
