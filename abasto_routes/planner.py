@@ -2,8 +2,9 @@
 
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
+from fractions import Fraction
 from functools import lru_cache
-from math import isfinite
+from math import isfinite, lcm
 from operator import attrgetter
 
 
@@ -20,28 +21,39 @@ class Route:
     name: str
     mask: int
     producers: tuple[str, ...]
-    kg: Decimal
-    km: Decimal
-    cost: Decimal
+    kg: Fraction
+    km: Fraction
+    cost: Fraction
 
 
-def _as_float(n: Decimal, label: str) -> float:
+def _as_float(n: Decimal | Fraction, label: str) -> float:
     """Keep the public results finite and avoid silently reporting tiny loads as zero."""
-    value = float(n)
+    try:
+        value = float(n)
+    except OverflowError:
+        raise PlanError(f"{label} is outside the supported numeric range") from None
     if not isfinite(value) or (value == 0 and n != 0):
         raise PlanError(f"{label} is outside the supported numeric range")
     return value
 
 
 def number(value, label: str) -> Decimal:
+    message = f"{label} must be a finite nonnegative number"
+    text = str(value)
     try:
-        n = Decimal(str(value))
+        n = Decimal(text)
     except InvalidOperation:
-        n = Decimal("NaN")
-    if not n.is_finite() or n < 0:
-        raise PlanError(f"{label} must be a finite nonnegative number")
+        raise PlanError(message) from None
+    if not n.is_finite() or n < 0 or "_" in text:
+        raise PlanError(message)
     _as_float(n, label)
     return n if n else Decimal(0)
+
+
+def _exact(value, label: str) -> Fraction:
+    # Decimal arithmetic rounds to the caller's current precision. Even adding
+    # a very small load can decide feasibility, so compare exact rationals.
+    return Fraction(number(value, label))
 
 
 def prepare(data):
@@ -52,13 +64,13 @@ def prepare(data):
         raise PlanError("Provide 1–20 producers as an object of ID: kg")
     if any(not isinstance(p, str) or not p.strip() for p in producers):
         raise PlanError("Producer IDs must be nonempty strings")
-    loads = {p: number(v, f"load {p}") for p, v in producers.items()}
+    loads = {p: _exact(v, f"load {p}") for p, v in producers.items()}
     if any(v == 0 for v in loads.values()):
         raise PlanError("Each producer must have a positive load")
     bits = {p: 1 << i for i, p in enumerate(loads)}
-    cap = number(data.get("capacity_kg"), "capacity_kg")
-    variable = number(data.get("cost_per_km"), "cost_per_km")
-    fixed = number(data.get("cost_per_trip"), "cost_per_trip")
+    cap = _exact(data.get("capacity_kg"), "capacity_kg")
+    variable = _exact(data.get("cost_per_km"), "cost_per_km")
+    fixed = _exact(data.get("cost_per_trip"), "cost_per_trip")
     if cap == 0:
         raise PlanError("Capacity must be positive")
     items = data.get("routes")
@@ -79,8 +91,8 @@ def prepare(data):
             or len(set(ps)) != len(ps)
         ):
             raise PlanError(f"Invalid producer list on {name}")
-        km = number(item.get("km"), f"km on {name}")
-        extra = number(item.get("extra_cost", 0), f"extra cost on {name}")
+        km = _exact(item.get("km"), f"km on {name}")
+        extra = _exact(item.get("extra_cost", 0), f"extra cost on {name}")
         if not isinstance(item.get("eligible"), bool):
             raise PlanError(f"Route {name} needs explicit boolean eligible")
         kg = sum(loads[p] for p in ps)
@@ -103,25 +115,28 @@ def choose(routes: list[Route], count: int) -> list[Route]:
         if current is None or rank(route) < rank(current):
             preferred[route.mask] = route
 
+    # One exact scale lets the exponential search add and compare integers.
+    scale = lcm(*(n.denominator for r in preferred.values() for n in (r.cost, r.km)))
     by_bit = [[] for _ in range(count)]
     for route in preferred.values():
+        entry = (route.mask, int(route.cost * scale), int(route.km * scale), route.name)
         for i in range(count):
             if route.mask & (1 << i):
-                by_bit[i].append(route)
+                by_bit[i].append(entry)
 
     @lru_cache(None)
     def best(remaining):
         if not remaining:
-            return Decimal(0), Decimal(0), ()
+            return 0, 0, ()
         i = (remaining & -remaining).bit_length() - 1
         answer = None
-        for r in by_bit[i]:
-            if r.mask & remaining != r.mask:
+        for mask, cost, km, name in by_bit[i]:
+            if mask & remaining != mask:
                 continue
-            tail = best(remaining ^ r.mask)
+            tail = best(remaining ^ mask)
             if tail is None:
                 continue
-            candidate = (r.cost + tail[0], r.km + tail[1], tuple(sorted((r.name,) + tail[2])))
+            candidate = (cost + tail[0], km + tail[1], tuple(sorted((name,) + tail[2])))
             if answer is None or candidate < answer:
                 answer = candidate
         return answer
@@ -196,7 +211,7 @@ def compare(data):
         # Subtract before conversion to float, even for nearly equal totals.
         delta = old - new
         percent = (
-            round(_as_float(Decimal(100) * delta / old, "Savings percentage"), 4) if old else None
+            _as_float(round(Fraction(100 * delta, old), 4), "Savings percentage") if old else None
         )
         absolute = delta if isinstance(delta, int) else _as_float(delta, "Savings")
         return {"absolute": absolute, "percent": percent}

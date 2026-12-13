@@ -3,8 +3,7 @@
 import unittest
 from itertools import combinations
 
-from abasto_routes import PlanError, compare, sensitivity, solve
-from abasto_routes.planner import InfeasiblePlan
+from abasto_routes import InfeasiblePlan, PlanError, compare, sensitivity, solve
 
 
 def route(name, members, km=1, extra=0, eligible=True):
@@ -81,8 +80,19 @@ class DecisionTests(unittest.TestCase):
         self.assertEqual(result["savings"]["cost"], {"absolute": 0.2, "percent": 66.6667})
         self.assertEqual(result["optimized"]["trips"], 1)
 
+    def test_small_load_is_not_rounded_away_at_capacity_limit(self):
+        data = scenario("AB", [route("A", "A"), route("B", "B"), route("AB", "AB")])
+        data.update(producers={"A": 1, "B": "1e-30"}, capacity_kg=1)
+        result = solve(data)
+        self.assertEqual(result["trips"], 2)
+        self.assertEqual(result["excluded_routes"], [{"id": "AB", "reason": "capacity exceeded"}])
+
+    def test_small_fee_cannot_turn_into_a_tie(self):
+        data = scenario("A", [route("A", "A", 1, "1e-40"), route("Z", "A", 1)])
+        self.assertEqual(solve(data)["routes"][0]["id"], "Z")
+
     def test_output_range_including_derived_values(self):
-        for km in ("NaN", True, "-1", "1e400", "1e-400", "1e307"):
+        for km in ("NaN", True, "-1", "1__0", "1e400", "1e-400", "1e307"):
             with self.subTest(km=km), self.assertRaises(PlanError):
                 solve(scenario("A", [route("one", "A", km)]))
 
