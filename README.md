@@ -52,7 +52,7 @@ from abasto_routes import compare, load_scenario, solve
 data = load_scenario("examples/csv")
 plan = solve(data)
 print([route["id"] for route in plan["routes"]])  # ['AB', 'CD']
-print(compare(data)["savings"]["cost"])          # {'absolute': 690.0, 'percent': 41.0714}
+print(compare(data)["savings"]["cost"])  # {'absolute': 690.0, 'percent': 41.0714}
 ```
 
 ### Interpret the output
